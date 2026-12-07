@@ -7,7 +7,7 @@ interface ParticleCatHeroProps {
 }
 
 const VERTEX_SHADER = /* glsl */ `
-  attribute vec3 color;
+  attribute vec3 aColor;
   attribute vec3 aRandom;
   attribute float aRegion;
   attribute float aSize;
@@ -71,31 +71,30 @@ const VERTEX_SHADER = /* glsl */ `
     }
 
     // Balanced studio lighting tailored for crisp legibility on a white canvas
-    vec3 worldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
     vec3 worldNormal = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
     vec3 keyDir = normalize(vec3(-0.4, 0.8, 0.7));
 
     float keyLight = max(0.0, dot(worldNormal, keyDir));
-    // Gentle depth shadowing so white chest & paws stay sculpted against white backdrop
     float shade = (aRegion >= 1.8 && aRegion < 2.2)
-      ? 1.06
-      : (0.76 + keyLight * 0.30);
+      ? 1.04
+      : (0.72 + keyLight * 0.28);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
     float distToCam = max(1.2, -mvPosition.z);
-    float basePointSize = aSize * uPixelRatio * (20.5 / distToCam);
-    gl_PointSize = clamp(basePointSize + pointerGlow * 2.0, 2.0, 9.2);
+    float basePointSize = aSize * uPixelRatio * (10.5 / distToCam);
+    float minPt = 1.8 * uPixelRatio;
+    float maxPt = 4.6 * uPixelRatio;
+    gl_PointSize = clamp(basePointSize + pointerGlow * 1.6 * uPixelRatio, minPt, maxPt);
 
-    vec3 shaded = color * shade;
-    // Slight warm highlight on cursor hover
-    shaded = mix(shaded, vec3(0.95, 0.55, 0.25), pointerGlow * 0.25);
+    vec3 shaded = aColor * shade;
+    shaded = mix(shaded, vec3(0.95, 0.55, 0.25), pointerGlow * 0.22);
     vColor = clamp(shaded, 0.0, 1.0);
 
     float baseAlpha = isGroundShadow > 0.5
-      ? 0.28
-      : (aRegion >= 3.99 ? 0.48 : 0.96);
+      ? 0.34
+      : (aRegion >= 3.99 ? 0.54 : 0.96);
     vAlpha = baseAlpha * (1.0 - smoothstep(0.22, 0.95, uScrollProgress));
   }
 `;
@@ -261,38 +260,24 @@ export function ParticleCatHero({ scrollProgress }: ParticleCatHeroProps) {
     }
 
     let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: true,
-        powerPreference: 'high-performance',
-      });
-    } catch {
-      setFallbackCloud(cloud);
-      setUseFallback(true);
-      return;
-    }
+    let geometry: THREE.BufferGeometry;
+    let material: THREE.ShaderMaterial;
+    let scene: THREE.Scene;
+    let camera: THREE.PerspectiveCamera;
+    let catPoints: THREE.Points;
+    let dpr = 1;
+    let uniforms: {
+      uTime: { value: number };
+      uPixelRatio: { value: number };
+      uScrollProgress: { value: number };
+      uHoverStrength: { value: number };
+      uReducedMotion: { value: number };
+      uPointerLocal: { value: THREE.Vector3 };
+    };
+    let prefersReducedMotion = false;
 
-    const dpr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(dpr);
-    renderer.setClearColor(0xffffff, 0);
-
-    const width = Math.max(1, container.clientWidth);
-    const height = Math.max(1, container.clientHeight);
-    renderer.setSize(width, height);
-
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    container.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-    const fov = 36;
-    const camera = new THREE.PerspectiveCamera(fov, width / height, 0.1, 30);
-
-    // Frame seated cat (~2.0 tall, ~1.4 wide) neatly centered inside Band 2
     const updateCameraFraming = (w: number, h: number) => {
+      const fov = 36;
       const aspect = w / Math.max(1, h);
       camera.aspect = aspect;
       const halfFovRad = THREE.MathUtils.degToRad(fov / 2);
@@ -304,62 +289,91 @@ export function ParticleCatHero({ scrollProgress }: ParticleCatHeroProps) {
       camera.lookAt(0, 0.0, 0);
       camera.updateProjectionMatrix();
     };
-    updateCameraFraming(width, height);
 
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute(
-      'position',
-      new THREE.BufferAttribute(cloud.positions, 3),
-    );
-    geometry.setAttribute(
-      'normal',
-      new THREE.BufferAttribute(cloud.normals, 3),
-    );
-    geometry.setAttribute(
-      'color',
-      new THREE.BufferAttribute(cloud.colors, 3),
-    );
-    geometry.setAttribute(
-      'aRandom',
-      new THREE.BufferAttribute(cloud.randoms, 3),
-    );
-    geometry.setAttribute(
-      'aRegion',
-      new THREE.BufferAttribute(cloud.regions, 1),
-    );
-    geometry.setAttribute('aSize', new THREE.BufferAttribute(cloud.sizes, 1));
-    geometry.computeBoundingSphere();
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
 
-    const prefersReducedMotion = window.matchMedia(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
+      dpr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.setPixelRatio(dpr);
+      renderer.setClearColor(0xffffff, 0);
 
-    const uniforms = {
-      uTime: { value: 0 },
-      uPixelRatio: { value: dpr },
-      uScrollProgress: { value: 0 },
-      uHoverStrength: { value: 0 },
-      uReducedMotion: { value: prefersReducedMotion ? 1.0 : 0.0 },
-      uPointerLocal: { value: new THREE.Vector3(0, 0, 0) },
-    };
+      const width = Math.max(1, container.clientWidth);
+      const height = Math.max(1, container.clientHeight);
+      renderer.setSize(width, height);
 
-    const material = new THREE.ShaderMaterial({
-      uniforms,
-      vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
-      transparent: true,
-      depthTest: true,
-      depthWrite: true,
-      blending: THREE.NormalBlending,
-    });
+      renderer.domElement.style.display = 'block';
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      container.appendChild(renderer.domElement);
 
-    const catPoints = new THREE.Points(geometry, material);
-    catPoints.rotation.y = 0.08;
-    catPoints.position.set(-0.04, 0.02, 0);
-    scene.add(catPoints);
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 30);
+      updateCameraFraming(width, height);
 
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
+      geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        'position',
+        new THREE.BufferAttribute(cloud.positions, 3),
+      );
+      geometry.setAttribute(
+        'normal',
+        new THREE.BufferAttribute(cloud.normals, 3),
+      );
+      geometry.setAttribute(
+        'aColor',
+        new THREE.BufferAttribute(cloud.colors, 3),
+      );
+      geometry.setAttribute(
+        'aRandom',
+        new THREE.BufferAttribute(cloud.randoms, 3),
+      );
+      geometry.setAttribute(
+        'aRegion',
+        new THREE.BufferAttribute(cloud.regions, 1),
+      );
+      geometry.setAttribute('aSize', new THREE.BufferAttribute(cloud.sizes, 1));
+      geometry.computeBoundingSphere();
+
+      prefersReducedMotion = window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        : false;
+
+      uniforms = {
+        uTime: { value: 0 },
+        uPixelRatio: { value: dpr },
+        uScrollProgress: { value: 0 },
+        uHoverStrength: { value: 0 },
+        uReducedMotion: { value: prefersReducedMotion ? 1.0 : 0.0 },
+        uPointerLocal: { value: new THREE.Vector3(0, 0, 0) },
+      };
+
+      material = new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: VERTEX_SHADER,
+        fragmentShader: FRAGMENT_SHADER,
+        transparent: true,
+        depthTest: true,
+        depthWrite: true,
+        blending: THREE.NormalBlending,
+      });
+
+      catPoints = new THREE.Points(geometry, material);
+      catPoints.rotation.y = 0.08;
+      catPoints.position.set(-0.04, 0.02, 0);
+      scene.add(catPoints);
+
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
+      }
+    } catch {
+      setFallbackCloud(cloud);
+      setUseFallback(true);
+      return;
     }
 
     const _ndc = new THREE.Vector2(0, 0);
@@ -423,8 +437,11 @@ export function ParticleCatHero({ scrollProgress }: ParticleCatHeroProps) {
       updateCameraFraming(w, h);
     };
 
-    const resizeObserver = new ResizeObserver(onResize);
-    resizeObserver.observe(container);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(onResize)
+        : null;
+    resizeObserver?.observe(container);
     window.addEventListener('resize', onResize);
 
     let contextLost = false;
@@ -477,54 +494,61 @@ export function ParticleCatHero({ scrollProgress }: ParticleCatHeroProps) {
     function tick() {
       if (disposed || contextLost) return;
 
-      const delta = Math.min(clock.getDelta(), 0.1);
-      const elapsed = clock.getElapsedTime();
-      uniforms.uTime.value = elapsed;
+      try {
+        const delta = Math.min(clock.getDelta(), 0.1);
+        const elapsed = clock.getElapsedTime();
+        uniforms.uTime.value = elapsed;
 
-      const sp = scrollRef.current;
-      uniforms.uScrollProgress.value = THREE.MathUtils.damp(
-        uniforms.uScrollProgress.value,
-        sp,
-        6.0,
-        delta,
-      );
+        const sp = scrollRef.current;
+        uniforms.uScrollProgress.value = THREE.MathUtils.damp(
+          uniforms.uScrollProgress.value,
+          sp,
+          6.0,
+          delta,
+        );
 
-      const idleYaw = prefersReducedMotion ? 0 : Math.sin(elapsed * 0.38) * 0.08;
-      catPoints.rotation.y = THREE.MathUtils.damp(
-        catPoints.rotation.y,
-        targetRotY + idleYaw + sp * 0.45,
-        3.5,
-        delta,
-      );
-      catPoints.rotation.x = THREE.MathUtils.damp(
-        catPoints.rotation.x,
-        targetRotX,
-        3.5,
-        delta,
-      );
+        const idleYaw = prefersReducedMotion
+          ? 0
+          : Math.sin(elapsed * 0.38) * 0.08;
+        catPoints.rotation.y = THREE.MathUtils.damp(
+          catPoints.rotation.y,
+          targetRotY + idleYaw + sp * 0.45,
+          3.5,
+          delta,
+        );
+        catPoints.rotation.x = THREE.MathUtils.damp(
+          catPoints.rotation.x,
+          targetRotX,
+          3.5,
+          delta,
+        );
 
-      uniforms.uHoverStrength.value = THREE.MathUtils.damp(
-        uniforms.uHoverStrength.value,
-        targetHover,
-        5.0,
-        delta,
-      );
+        uniforms.uHoverStrength.value = THREE.MathUtils.damp(
+          uniforms.uHoverStrength.value,
+          targetHover,
+          5.0,
+          delta,
+        );
 
-      if (pointerClientActive && uniforms.uHoverStrength.value > 0.01) {
-        _raycaster.setFromCamera(_ndc, camera);
-        if (_raycaster.ray.intersectPlane(_plane, _hitWorld)) {
-          _hitLocal.copy(_hitWorld);
-          catPoints.worldToLocal(_hitLocal);
-          uniforms.uPointerLocal.value.lerp(_hitLocal, 0.25);
+        if (pointerClientActive && uniforms.uHoverStrength.value > 0.01) {
+          _raycaster.setFromCamera(_ndc, camera);
+          if (_raycaster.ray.intersectPlane(_plane, _hitWorld)) {
+            _hitLocal.copy(_hitWorld);
+            catPoints.worldToLocal(_hitLocal);
+            uniforms.uPointerLocal.value.lerp(_hitLocal, 0.25);
+          }
         }
-      }
 
-      renderer.render(scene, camera);
+        renderer.render(scene, camera);
 
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = requestAnimationFrame(tick);
+        if (isSoftwareGl) {
+          afterDraw(tick);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
+      } catch {
+        setFallbackCloud(cloud);
+        setUseFallback(true);
       }
     }
 
@@ -534,7 +558,7 @@ export function ParticleCatHero({ scrollProgress }: ParticleCatHeroProps) {
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
-      resizeObserver.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('touchmove', onTouchMove);

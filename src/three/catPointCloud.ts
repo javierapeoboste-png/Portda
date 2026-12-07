@@ -49,18 +49,18 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
 
   let idx = 0;
 
-  // Authentic ginger-and-white tabby palette
-  const cGingerBase = new THREE.Color('#db6d26');
-  const cGingerBright = new THREE.Color('#ee8c3a');
-  const cGingerStripe = new THREE.Color('#9e3f0f');
-  const cWhiteFur = new THREE.Color('#f7f4ef');
-  const cCreamShadow = new THREE.Color('#dfd7cc');
-  const cEarInner = new THREE.Color('#f4ede4');
-  const cNosePink = new THREE.Color('#f08d7e');
-  const cEyeAmber = new THREE.Color('#e89500');
+  // Authentic ginger-and-white tabby palette tuned for crisp sculptural contrast on white
+  const cGingerBase = new THREE.Color('#df6820');
+  const cGingerBright = new THREE.Color('#f29238');
+  const cGingerStripe = new THREE.Color('#9a3412');
+  const cWhiteFur = new THREE.Color('#f4efe7');
+  const cCreamShadow = new THREE.Color('#c8bfb3');
+  const cEarInner = new THREE.Color('#efe7dc');
+  const cNosePink = new THREE.Color('#ee8272');
+  const cEyeAmber = new THREE.Color('#e58d00');
   const cEyeBright = new THREE.Color('#fbbf24');
-  const cPupilDark = new THREE.Color('#1a1109');
-  const cWhisker = new THREE.Color('#cbd5e1');
+  const cPupilDark = new THREE.Color('#170e07');
+  const cWhisker = new THREE.Color('#94a3b8');
   const cGroundShadow = new THREE.Color('#94a3b8');
   const _tmpColor = new THREE.Color();
 
@@ -226,7 +226,7 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
       (Math.abs(dx) < blazeWidth || (dy < -0.32 && dz > 0.32));
 
     const col = isWhiteMask
-      ? _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, dy < -0.5 ? 0.35 : 0.08)
+      ? _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, dy < -0.38 || Math.abs(dx) > 0.3 ? 0.45 : 0.14)
       : sampleGingerTabby(
           wx,
           wy,
@@ -235,7 +235,7 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
           dy < -0.45 ? 0.45 : 0.0,
         );
 
-    pushPoint(wx, wy, wz, wnx, wny, wnz, col, 1.0, 0.96 + rand() * 0.48);
+    pushPoint(wx, wy, wz, wnx, wny, wnz, col, 1.0, 0.94 + rand() * 0.42);
   }
 
   // 2. POINTED EARS (Ginger outer back + White fluffy inner tufts)
@@ -293,20 +293,20 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
     const eyeCz = 0.258;
     const tilt = side * 0.18;
 
-    if (roll < 0.15) {
+    if (roll < 0.16) {
       // Pure white specular catchlight
       const [wx, wy, wz] = toHeadWorld(
-        eyeCx - side * 0.014,
-        eyeCy + 0.014,
+        eyeCx - side * 0.015,
+        eyeCy + 0.015,
         eyeCz + 0.014,
       );
-      pushPoint(wx, wy, wz, 0, 0.2, 1, cWhiteFur, 2.0, 1.35);
-    } else if (roll < 0.44) {
+      pushPoint(wx, wy, wz, 0, 0.2, 1, cWhiteFur, 2.0, 1.25);
+    } else if (roll < 0.46) {
       // Dark almond eyelid rim + vertical slit pupil
-      if (rand() < 0.55) {
+      if (rand() < 0.56) {
         const t = rand() * Math.PI * 2;
-        const lx = Math.cos(t) * 0.048;
-        const ly = Math.sin(t) * 0.036;
+        const lx = Math.cos(t) * 0.052;
+        const ly = Math.sin(t) * 0.04;
         const rx = lx * Math.cos(tilt) - ly * Math.sin(tilt);
         const ry = lx * Math.sin(tilt) + ly * Math.cos(tilt);
         const [wx, wy, wz] = toHeadWorld(
@@ -317,25 +317,25 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
         pushPoint(wx, wy, wz, side * 0.15, Math.sin(t) * 0.4, 0.95, cPupilDark, 2.0, 1.05);
       } else {
         // Vertical slit pupil
-        const px = (rand() - 0.5) * 0.013;
-        const py = (rand() - 0.5) * 0.046;
+        const px = (rand() - 0.5) * 0.014;
+        const py = (rand() - 0.5) * 0.05;
         const [wx, wy, wz] = toHeadWorld(eyeCx + px, eyeCy + py, eyeCz + 0.008);
-        pushPoint(wx, wy, wz, 0, 0, 1, cPupilDark, 2.0, 1.15);
+        pushPoint(wx, wy, wz, 0, 0, 1, cPupilDark, 2.0, 1.12);
       }
     } else {
       // Vivid golden-amber iris
       const ang = rand() * Math.PI * 2;
-      const r = 0.35 + 0.6 * Math.sqrt(rand());
-      const lx = Math.cos(ang) * 0.042 * r;
-      const ly = Math.sin(ang) * 0.032 * r;
-      if (Math.abs(lx) < 0.008 && Math.abs(ly) < 0.025) continue;
+      const r = 0.35 + 0.62 * Math.sqrt(rand());
+      const lx = Math.cos(ang) * 0.046 * r;
+      const ly = Math.sin(ang) * 0.036 * r;
+      if (Math.abs(lx) < 0.008 && Math.abs(ly) < 0.026) continue;
       const [wx, wy, wz] = toHeadWorld(
         eyeCx + lx,
         eyeCy + ly,
         eyeCz + 0.002 - Math.abs(lx) * 0.2,
       );
-      const col = _tmpColor.copy(cEyeAmber).lerp(cEyeBright, rand() * 0.45);
-      pushPoint(wx, wy, wz, lx * 2, ly * 2, 0.95, col, 2.0, 1.15);
+      const col = _tmpColor.copy(cEyeAmber).lerp(cEyeBright, rand() * 0.48);
+      pushPoint(wx, wy, wz, lx * 2, ly * 2, 0.95, col, 2.0, 1.1);
     }
   }
 
@@ -415,13 +415,13 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
 
     const col =
       isChestBib || isLowerHaunchWhite
-        ? _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, (1 - Math.max(0, sinA)) * 0.28)
+        ? _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, (1 - Math.max(0, sinA)) * 0.45 + 0.1)
         : sampleGingerTabby(
             px,
             py,
             pz,
             py * 16.0 + px * 11.0,
-            sinA > 0 ? 0.15 : 0.0,
+            sinA > 0 ? 0.12 : 0.0,
           );
 
     pushPoint(
@@ -433,7 +433,7 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
       sinA / rz,
       col,
       0.0,
-      0.95 + rand() * 0.48,
+      0.92 + rand() * 0.42,
     );
   }
 
@@ -464,9 +464,9 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
       const col =
         legSide === 1 && t < 0.16 && cosA > 0.2
           ? sampleGingerTabby(px, py, pz, py * 14.0)
-          : _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, sinA < 0 ? 0.32 : 0.08);
+          : _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, sinA < 0 ? 0.48 : 0.16);
 
-      pushPoint(px, py, pz, cosA, 0.02, sinA, col, 0.0, 0.92 + rand() * 0.45);
+      pushPoint(px, py, pz, cosA, 0.02, sinA, col, 0.0, 0.9 + rand() * 0.4);
     } else if (roll < 0.86) {
       // Front paws planted neatly side by side
       const legSide = i % 2 === 0 ? -1 : 1;
@@ -478,8 +478,8 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
       const px = cx + s * Math.cos(th) * 0.072 * r;
       const py = -0.875 + u * 0.048 * r;
       const pz = 0.305 + s * Math.sin(th) * 0.105 * r;
-      const col = _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, u < 0 ? 0.38 : 0.1);
-      pushPoint(px, py, pz, s * Math.cos(th), u, s * Math.sin(th), col, 0.0, 0.94 + rand() * 0.42);
+      const col = _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, u < 0 ? 0.52 : 0.18);
+      pushPoint(px, py, pz, s * Math.cos(th), u, s * Math.sin(th), col, 0.0, 0.92 + rand() * 0.38);
     } else {
       // Tucked hind paws peeking beside the front legs (left & right!)
       const side = rand() < 0.35 ? -1 : 1;
@@ -492,8 +492,8 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
       const px = cx + s * Math.cos(th) * 0.085 * r;
       const py = -0.86 + u * 0.055 * r;
       const pz = cz + s * Math.sin(th) * 0.12 * r;
-      const col = _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, u < 0 ? 0.35 : 0.12);
-      pushPoint(px, py, pz, s * Math.cos(th), u, s * Math.sin(th), col, 0.0, 0.92 + rand() * 0.42);
+      const col = _tmpColor.copy(cWhiteFur).lerp(cCreamShadow, u < 0 ? 0.5 : 0.2);
+      pushPoint(px, py, pz, s * Math.cos(th), u, s * Math.sin(th), col, 0.0, 0.9 + rand() * 0.38);
     }
   }
 
@@ -561,11 +561,12 @@ export function buildCatPointCloud(targetCount: number): CatCloudBuffers {
     pushPoint(sx, sy, sz, 0, 1, 0, cGroundShadow, 4.0, 1.05);
   }
 
-  // 8. SUBTLE COHESIVE AMBIENT DUST MOTES (Ginger-amber & editorial indigo specks)
+  // 8. SUBTLE COHESIVE AMBIENT DUST MOTES (Ginger-amber, editorial indigo & sky specks)
   const moteColors = [
     new THREE.Color('#ea580c'),
     new THREE.Color('#f59e0b'),
     new THREE.Color('#4f46e5'),
+    new THREE.Color('#0284c7'),
   ];
   while (idx < targetCount) {
     const u = rand() * 2 - 1;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import { motion } from 'motion/react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ParticleCatHero } from './components/ParticleCatHero';
 import { ProjectImage } from './components/ProjectImage';
 import { ProjectModal } from './components/ProjectModal';
@@ -180,9 +181,9 @@ export default function App() {
             className="pointer-events-none absolute inset-0 z-0"
             style={{
               background: [
-                'radial-gradient(ellipse 50% 48% at 50% 49%, rgba(234, 88, 12, 0.085) 0%, rgba(245, 158, 11, 0.04) 42%, transparent 72%)',
-                'radial-gradient(ellipse 60% 50% at 18% 30%, rgba(79, 70, 229, 0.055) 0%, transparent 60%)',
-                'radial-gradient(ellipse 55% 45% at 84% 68%, rgba(14, 165, 233, 0.055) 0%, transparent 60%)',
+                'radial-gradient(ellipse 42% 42% at 50% 49%, rgba(226, 217, 206, 0.42) 0%, rgba(234, 88, 12, 0.08) 46%, transparent 74%)',
+                'radial-gradient(ellipse 60% 50% at 18% 30%, rgba(79, 70, 229, 0.06) 0%, transparent 60%)',
+                'radial-gradient(ellipse 55% 45% at 84% 68%, rgba(14, 165, 233, 0.06) 0%, transparent 60%)',
               ].join(', '),
             }}
           />
@@ -194,14 +195,16 @@ export default function App() {
           />
 
           {/* Band 1: Top Identity Lockup (Zero Overlap) */}
-          <div className="relative z-20 mx-auto w-full max-w-6xl shrink-0 px-6 pt-2 text-center sm:px-10 sm:pt-3">
+          <div
+            className="relative z-20 mx-auto w-full max-w-6xl shrink-0 px-6 pt-2 text-center sm:px-10 sm:pt-3"
+            style={{
+              opacity: Math.max(0, 1 - scrollProgress * 1.6),
+            }}
+          >
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-              style={{
-                opacity: Math.max(0, 1 - scrollProgress * 1.6),
-              }}
+              initial={{ y: 8 }}
+              animate={{ y: 0 }}
+              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
             >
               <h1 className="font-display text-2xl font-medium tracking-[0.34em] uppercase text-slate-950 sm:text-3xl md:text-[2.15rem]">
                 JAVIERA{' '}
@@ -216,21 +219,31 @@ export default function App() {
 
           {/* Band 2: Dedicated Central 3D Particle Cat Stage */}
           <div className="relative z-10 min-h-0 w-full flex-1">
-            <ParticleCatHero scrollProgress={scrollProgress} />
+            <ErrorBoundary
+              fallback={
+                <div className="flex h-full w-full items-center justify-center text-xs tracking-[0.2em] uppercase text-slate-400">
+                  JAVIERA TOLEDO · ESPACIO DIGITAL
+                </div>
+              }
+            >
+              <ParticleCatHero scrollProgress={scrollProgress} />
+            </ErrorBoundary>
           </div>
 
           {/* Band 3: Lower Editorial Manifesto & Cohesive CTA */}
-          <div className="relative z-20 mx-auto w-full max-w-4xl shrink-0 px-6 pt-1 text-center sm:px-10">
+          <div
+            className="relative z-20 mx-auto w-full max-w-4xl shrink-0 px-6 pt-1 text-center sm:px-10"
+            style={{
+              opacity: Math.max(0, 1 - scrollProgress * 1.4),
+            }}
+          >
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 10 }}
+              animate={{ y: 0 }}
               transition={{
-                duration: 0.8,
-                delay: 0.15,
+                duration: 0.75,
+                delay: 0.1,
                 ease: [0.16, 1, 0.3, 1],
-              }}
-              style={{
-                opacity: Math.max(0, 1 - scrollProgress * 1.4),
               }}
             >
               <p className="font-serif text-[1.5rem] font-medium leading-tight text-slate-950 text-balance sm:text-3xl md:text-[2.35rem]">
@@ -313,8 +326,8 @@ export default function App() {
                 return (
                   <motion.article
                     key={project.id}
-                    initial={{ opacity: 0, y: 18 }}
-                    whileInView={{ opacity: 1, y: 0 }}
+                    initial={{ y: 14 }}
+                    whileInView={{ y: 0 }}
                     viewport={{ once: true, margin: '-40px' }}
                     transition={{
                       duration: 0.45,
